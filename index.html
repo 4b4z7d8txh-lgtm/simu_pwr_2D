@@ -2,223 +2,317 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PWR Startup Simulator — Main Control Room</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow+Semi+Condensed:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=5">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PWR Startup Simulator</title>
+<meta name="description" content="Take a 1100 MWe pressurized water reactor from an open, defueled vessel to full power on the grid, from the main control room.">
+<meta name="theme-color" content="#1b201e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PWR Simulator">
+<link rel="icon" href="assets/img/icon.svg?v=6" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/img/icon-180.png?v=6">
+<link rel="stylesheet" href="css/style.css?v=6">
 </head>
-<body>
+<body data-tab="plant">
 
-<header>
-  <h1>PWR STARTUP SIMULATOR<small>UNIT 1 · MAIN CONTROL ROOM</small></h1>
-  <span id="phaseName"></span>
-  <span id="clock">T+00:00:00</span>
-  <div class="spd" id="spdBox"></div>
-  <button id="levelBtn">MODE: SEMI-AUTO</button>
-  <button id="manualBtn">MANUAL</button>
-  <button id="muteBtn">🔊</button>
-  <button id="scramBtn">SCRAM</button>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.5 4 4.8v13.4c3-.3 6 .2 8 1.8 2-1.6 5-2.1 8-1.8V4.8c-3-.3-6 .2-8 1.7zM12 6.5V20"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><path d="M6.5 11h11v8.5h-11zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-plant" viewBox="0 0 24 24"><path d="M4 20V11a5.5 5.5 0 0 1 11 0v9M4 20h16M15 13h5v7M9.5 20v-5"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6.5l1.5 1.5L8 5M4 13l1.5 1.5L8 11.5M4 19.5L5.5 21 8 18M11 7h9M11 13.5h9M11 20h9"/></symbol>
+    <symbol id="i-slid" viewBox="0 0 24 24"><path d="M6 4v16M12 4v16M18 4v16M3.5 14.5h5M9.5 8h5M15.5 16h5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v16h16M7 15l3.5-5 3.5 3L20 6"/></symbol>
+    <symbol id="i-restart" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.100M19 4v4.500h-4.5"/></symbol>
+  </defs>
+</svg>
+
+<header id="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 28V14.500C4 8 9.4 3.5 16 3.500S28 8 28 14.500V28" fill="none" stroke="#aab5ad" stroke-width="2.6"/><path d="M2 28.300h28" stroke="#aab5ad" stroke-width="2.6"/><rect x="11" y="12" width="10" height="13" rx="4" fill="#0d100f" stroke="#e9e2cf" stroke-width="1.8"/><path d="M14 17v5M16 17v5M18 17v5" stroke="#f2a93b" stroke-width="1.3"/></svg>
+    <h1>PWR Startup Simulator<small>Unit 1 main control room</small></h1>
+  </div>
+  <div class="time">
+    <span id="clock" role="timer" aria-label="Elapsed plant time">T+00:00:00</span>
+    <div class="seg" id="spdBox" role="group" aria-label="Time acceleration"></div>
+  </div>
+  <div class="seg" id="modeBox" role="group" aria-label="Operating mode"></div>
+  <div class="tools">
+    <button class="btn" id="manualBtn"><svg class="ic" aria-hidden="true"><use href="#i-book"/></svg><span>Operations manual</span></button>
+    <button class="btn" id="muteBtn" aria-pressed="false" aria-label="Mute alarm sound" title="Mute alarm sound"><svg class="ic" aria-hidden="true"><use href="#i-sound"/></svg></button>
+  </div>
+  <button id="scramBtn" title="Insert all rods and trip the reactor">SCRAM</button>
 </header>
 
-<div id="view">
-  <canvas id="plantCanvas"></canvas>
-  <div id="checklist">
-    <button class="toggle" id="clToggle">▾</button>
-    <div id="clBody"></div>
-  </div>
-  <div id="eventLog"></div>
-  <div id="winBanner">
-    <h2>★ UNIT ONLINE — 100% POWER ★</h2>
-    <p id="winScore"></p>
-    <p>From an open reactor vessel to 1100 MWe on the grid. Well done, operator.</p>
-  </div>
-  <div id="annunciator"></div>
-</div>
+<div id="vitals" aria-label="Key plant values"></div>
 
-<div id="side">
-  <div id="ptDock">
-    <div class="pnl ptpnl"><h3>P-T DIAGRAM — "CHAUSSETTE"<i>CPP</i></h3>
-      <div class="bd" style="padding:5px">
-        <canvas id="ptCanvas" width="368" height="250" style="width:100%;display:block"></canvas>
+<div id="annunciator" role="group" aria-label="Alarm annunciator"></div>
+
+<main id="board">
+
+  <section id="proc" class="pane" aria-label="Startup procedure">
+    <ol id="steps" aria-label="Startup phases"></ol>
+    <div id="phase">
+      <div class="ph-h"><h2 id="phaseName"></h2><span id="phaseMode"></span></div>
+      <p id="phaseBrief"></p>
+      <button id="briefMore" class="link" aria-expanded="false" aria-controls="phaseBrief">Show full brief</button>
+    </div>
+    <ul id="objectives" aria-label="Objectives"></ul>
+    <div id="fuelBox"></div>
+    <div class="log-h"><h3>Sequence of events</h3><span>Score <b id="score">1000</b></span></div>
+    <ol id="eventLog"></ol>
+  </section>
+
+  <section id="plant" aria-label="Plant synoptic">
+    <canvas id="plantCanvas" role="img" aria-label="Cutaway of the unit: reactor vessel, coolant pump, pressurizer and steam generator inside the reactor building, with the turbine, condenser and generator in the turbine hall. All values shown are repeated in the Data table."></canvas>
+    <div id="hot"></div>
+    <div id="flags"><b id="firstOut" role="alert" hidden></b><b id="pausedTag">Paused</b></div>
+    <div class="seg" id="viewBox" role="group" aria-label="Synoptic view"></div>
+    <button id="nextBox"><span><small id="nextPhase"></small><b id="nextText"></b></span><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
+    <p id="ticker" aria-live="polite"></p>
+  </section>
+
+  <section id="instr" aria-label="Instruments">
+    <div class="pane" id="ptPane">
+      <div class="pane-h"><h2>P-T diagram</h2><span id="ptState"></span></div>
+      <div class="pt">
+        <canvas id="ptCanvas" role="img" aria-label="Pressure against temperature, with the operating domains, their limits and the current operating point"></canvas>
+        <dl id="ptInfo"></dl>
       </div>
     </div>
-  </div>
-  <div id="sideScroll"></div>
-</div>
+    <div class="pane" id="recPane">
+      <div class="pane-h">
+        <div class="seg" id="recBox" role="group" aria-label="Instrument view">
+          <button data-v="trends" aria-pressed="true">Trends</button><button data-v="data" aria-pressed="false">Data</button>
+        </div>
+        <div class="seg" id="spanBox" role="group" aria-label="Trend time span"></div>
+      </div>
+      <canvas id="trendCanvas" role="img" aria-label="Trend recorder. Current values are listed in the Data table."></canvas>
+      <div id="readoutGrid" tabindex="0" aria-label="Plant data" hidden></div>
+    </div>
+  </section>
 
-<div id="deck">
-  <div class="console" id="gaugeConsole">
-    <div class="ttl">Process Gauges</div>
-    <div id="gaugeCluster"></div>
-  </div>
-  <div class="console" id="trendConsole">
-    <div class="ttl">Trend Recorder</div>
-    <div id="trendBox">
-      <canvas id="trendCanvas"></canvas>
-      <div id="trendLegend"></div>
+  <section id="bench" aria-label="Controls"></section>
+</main>
+
+<nav id="tabs" aria-label="Sections">
+  <button data-tab="plant"><svg class="ic" aria-hidden="true"><use href="#i-plant"/></svg>Plant</button>
+  <button data-tab="proc"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>Procedure</button>
+  <button data-tab="bench"><svg class="ic" aria-hidden="true"><use href="#i-slid"/></svg>Controls</button>
+  <button data-tab="instr"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg>Trends</button>
+</nav>
+
+<dialog id="report" aria-labelledby="repTitle">
+  <div class="rep">
+    <canvas id="repCanvas" role="img" aria-label="Temperature, pressure, reactor power and generator output through the phases of the run"></canvas>
+    <h2 id="repTitle" tabindex="-1" autofocus>Unit 1 is at full power</h2>
+    <p>From an open reactor vessel to 1100 MWe on the grid. Well done, operator.</p>
+    <dl id="repData"></dl>
+    <div class="rep-b">
+      <button class="btn primary" id="repRestart"><svg class="ic" aria-hidden="true"><use href="#i-restart"/></svg>Start a new run</button>
+      <button class="btn" id="repClose">Look at the plant</button>
     </div>
   </div>
-  <div class="console" id="readoutConsole">
-    <div class="ttl">Plant Data</div>
-    <div id="readoutGrid"></div>
+</dialog>
+
+<dialog id="manual" aria-labelledby="manTitle">
+  <div class="man-h">
+    <h2 id="manTitle">Operations manual</h2>
+    <button class="btn" id="manualClose" aria-label="Close the operations manual"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
   </div>
-</div>
+  <div class="man-b">
+    <nav aria-label="Manual contents">
+      <a href="#m-start">Your job</a>
+      <a href="#m-modes">Operating modes</a>
+      <a href="#m-how">What drives what</a>
+      <a href="#m-1">Phase 1: Refueling</a>
+      <a href="#m-2">Phase 2: Heatup</a>
+      <a href="#m-3">Phase 3: Criticality</a>
+      <a href="#m-4">Phase 4: Turbine</a>
+      <a href="#m-5">Phase 5: Ramp</a>
+      <a href="#m-6">Phase 6: Full power</a>
+      <a href="#m-ctl">Controls</a>
+      <a href="#m-trips">Trips to avoid</a>
+    </nav>
+    <article tabindex="0" aria-label="Manual text">
+      <section id="m-start">
+        <h3>Your job</h3>
+        <p>You are the main control room operator. Take the plant from an open, defueled
+        reactor all the way to 100% power on the grid. Use the time-acceleration buttons
+        (up to 900x) for the slow evolutions, and slow back down for the delicate ones
+        (criticality, draws, syncing). <kbd>Space</kbd> pauses; <b>SCRAM</b> shuts it down.</p>
+        <p>Click any component on the plant synoptic to jump to its controls.</p>
+      </section>
 
-<div id="modal">
-  <div class="box">
-    <h2>Operations Manual — Unit 1 Startup</h2>
-    <p>You are the main control room operator. Take the plant from an open, defueled
-    reactor all the way to 100% power on the grid. Use the time-acceleration buttons
-    (up to 900x) for the slow evolutions, and slow back down for the delicate ones
-    (criticality, draws, syncing). <b>Space bar</b> pauses; <b>SCRAM</b> shuts it down.</p>
+      <section id="m-modes">
+        <h3>Operating modes</h3>
+        <p>The mode switch in the header sets how much the computer does for you. Control
+        groups the computer is driving are locked and marked <b class="auto-tag">Auto</b>; you will
+        see their sliders and switches move on their own as it adapts the plant.</p>
+        <dl>
+          <dt>Manual</dt>
+          <dd>The full real simulation: you operate everything, with the tight real acceptance
+          bands and every protective trip armed at its real setpoint.</dd>
+          <dt>Semi-auto (forgiving bands)</dt>
+          <dd><i>You</i> run the <b>primary circuit</b> (reactivity, pressurizer, CVCS and the
+          reactor coolant pumps, so primary pressure and temperature) while the <b>computer runs
+          the secondary side</b>: steam dump, feedwater and the whole turbine-generator (it
+          latches, rolls, synchronizes and loads on its own). A good way to learn the reactor
+          side without juggling the balance of plant.</dd>
+          <dt>Auto</dt>
+          <dd>The computer runs the <b>entire</b> startup, from loading the core to
+          1100&nbsp;MWe, on the real plant. No input needed: accelerate time and watch every
+          parameter adapt. Take over at any moment by switching back to Semi-auto or Manual.</dd>
+        </dl>
+        <p>A reactor trip costs points (150 in Manual and Auto, 40 in Semi-auto).</p>
+      </section>
 
-    <h3>Operating modes &mdash; the MODE button</h3>
-    <p>The header <b>MODE</b> button cycles how much the computer does for you. Panels the
-    computer is driving are locked and badged <b>⬡&nbsp;AUTO</b>; you will see their sliders
-    and switches move on their own as it adapts the plant.</p>
-    <ul>
-      <li><b>MANUAL</b> &mdash; the full real simulation: you operate everything, with the
-      tight real acceptance bands and every protective trip armed at its real setpoint.</li>
-      <li><b>SEMI-AUTO</b> (forgiving bands) &mdash; <i>you</i> run the <b>primary circuit</b>
-      (reactivity, pressurizer, CVCS and the reactor coolant pumps &mdash; i.e. primary
-      pressure and temperature) while the <b>computer runs the secondary side</b>: steam
-      dump, feedwater and the whole turbine-generator (it latches, rolls, synchronizes and
-      loads on its own). A good way to learn the reactor side without juggling the balance
-      of plant.</li>
-      <li><b>AUTO</b> &mdash; the computer runs the <b>entire</b> startup, from loading the
-      core to 1100&nbsp;MWe, on the real plant. No input needed: accelerate time and watch
-      every parameter adapt. Take over at any moment by switching back to SEMI-AUTO or
-      MANUAL.</li>
-    </ul>
-    <p>A reactor trip costs points (150 manual/auto, 40 semi-auto).</p>
+      <section id="m-how">
+        <h3>What drives what</h3>
+        <p>Spend a minute on this; every phase below is just a subset of it.</p>
+        <ul>
+          <li><b>Reactivity → reactor power.</b> Power rises when total reactivity is
+          positive, falls when it is negative. You add reactivity by withdrawing
+          <b>rods</b>, by <b>diluting</b> boron (Dilute removes boron; Borate adds it,
+          about −10 pcm/ppm), and the plant removes it for you through
+          <b>temperature feedback</b>: hotter coolant and fuel both push reactivity down.
+          That negative feedback is what makes the reactor <i>follow</i> steam demand.</li>
+          <li><b>RCP shaft heat → temperature (cold plant).</b> Below criticality your only
+          heat source is the reactor coolant pumps. Each adds about 5.9 MW, so pump
+          count sets the heatup rate (1 pump ≈ 9 °C/h up to 4 pumps ≈ 52 °C/h).</li>
+          <li><b>Nuclear heat vs. steam draw → Tavg (hot plant).</b> Once critical, reactor
+          heat raises Tavg; the <b>steam dump</b> and the <b>turbine</b> remove heat and lower
+          it. Steady Tavg means heat in = heat out.</li>
+          <li><b>Pressurizer temperature → RCS pressure (with a bubble).</b> With a steam
+          bubble, pressure equals the saturation pressure of the pressurizer water:
+          <b>heaters raise it, spray lowers it</b>. <b>Water-solid</b> (no bubble), pressure is
+          stiff and jumps with any net volume change, so you trim it with <b>charging vs.
+          letdown</b>.</li>
+          <li><b>Charging − letdown → inventory.</b> Net positive fills the RCS (level,
+          and when solid pressure, go up); net negative drains it. Charging also carries the
+          boron you select.</li>
+          <li><b>Feedwater vs. steam flow → SG level; SG temperature → SG pressure.</b>
+          Feed more than you steam and level rises; a hotter SG runs at higher pressure, and the
+          turbine can only pull rated steam from a hot, high-pressure SG.</li>
+        </ul>
+        <p>The <b>P-T “chaussette” diagram</b> (top right, or under Trends on a phone) plots your
+        operating point against the allowed envelope: keep the point inside the coloured
+        domains. The <b>Data</b> table and the <b>annunciator</b> tell you the rest.</p>
+      </section>
 
-    <h3>How the plant fits together &mdash; what drives what</h3>
-    <p>Spend a minute on this; every phase below is just a subset of it.</p>
-    <ul>
-      <li><b>Reactivity &rarr; reactor power.</b> Power rises when total reactivity is
-      positive, falls when it is negative. You add reactivity by withdrawing
-      <b>rods</b>, by <b>diluting</b> boron (DILUTE removes boron; BORATE adds it,
-      about &minus;10 pcm/ppm), and the plant removes it for you through
-      <b>temperature feedback</b>: hotter coolant and fuel both push reactivity down.
-      That negative feedback is what makes the reactor <i>follow</i> steam demand.</li>
-      <li><b>RCP shaft heat &rarr; temperature (cold plant).</b> Below criticality your only
-      heat source is the reactor coolant pumps &mdash; each adds about 5.9 MW, so pump
-      count sets the heatup rate (1 pump &asymp; 9 C/h up to 4 pumps &asymp; 52 C/h).</li>
-      <li><b>Nuclear heat vs. steam draw &rarr; Tavg (hot plant).</b> Once critical, reactor
-      heat raises Tavg; the <b>steam dump</b> and the <b>turbine</b> remove heat and lower
-      it. Steady Tavg means heat in = heat out.</li>
-      <li><b>Pressurizer temperature &rarr; RCS pressure (with a bubble).</b> With a steam
-      bubble, pressure equals the saturation pressure of the pressurizer water:
-      <b>heaters raise it, spray lowers it</b>. <b>Water-solid</b> (no bubble), pressure is
-      stiff and jumps with any net volume change, so you trim it with <b>charging vs.
-      letdown</b>.</li>
-      <li><b>Charging &minus; letdown &rarr; inventory.</b> Net positive fills the RCS (level,
-      and when solid pressure, go up); net negative drains it. Charging also carries the
-      boron you select.</li>
-      <li><b>Feedwater vs. steam flow &rarr; SG level; SG temperature &rarr; SG pressure.</b>
-      Feed more than you steam and level rises; a hotter SG runs at higher pressure, and the
-      turbine can only pull rated steam from a hot, high-pressure SG.</li>
-    </ul>
-    <p>The <b>P-T &ldquo;chaussette&rdquo; diagram</b> (always visible, top-right) plots your
-    operating point against the allowed envelope &mdash; keep the dot inside the coloured
-    domains. The <b>Plant Data</b> readouts and the <b>annunciator</b> tell you the rest.</p>
+      <section id="m-1">
+        <h3>Phase 1: Refueling</h3>
+        <p>In the <b>Fueling</b> panel, load the core, verify rods inserted and boron ≥ 2000 ppm,
+        install the vessel head, then fill and vent the RCS. The plant is now <i>water-solid</i>
+        (no steam bubble anywhere, pressure reacts sharply to volume changes).</p>
+      </section>
 
-    <h3>Phase 1 — Refueling</h3>
-    <ul>
-      <li>Load the core, verify rods inserted and boron ≥ 2000 ppm, install the vessel
-      head, then fill &amp; vent the RCS. The plant is now <i>water-solid</i> (no steam
-      bubble anywhere, pressure reacts sharply to volume changes).</li>
-    </ul>
+      <section id="m-2">
+        <h3>Phase 2: Heatup and pressurization</h3>
+        <ul>
+          <li>Raise pressure to ~30 bar with charging &gt; letdown, then start the 4 RCPs
+          (they need ≥ 24 bar and trip below ~20 bar).</li>
+          <li>Energize pressurizer heaters. While solid, thermal expansion drives pressure up
+          fast. Bleed with letdown to stay in the green domain of the <b>P-T diagram</b>:
+          max 31 bar until 177 °C.</li>
+          <li>When PRZ temperature &gt; ~230 °C, drain (letdown &gt; charging) to draw a steam
+          bubble. Pressure then follows PRZ saturation temperature: heaters raise it, spray lowers it.</li>
+          <li><b>The reactor coolant pumps are your heat source.</b> Each running pump
+          dissipates its ~5.9 MW of shaft power straight into the primary water, so pump
+          count sets the heatup rate: 1 pump ≈ 9 °C/h, 4 pumps ≈ 52 °C/h. Stay under the
+          <b>56 °C/h</b> fatigue limit (the current rate is in the corner of the P-T diagram, with the Heatup rate high
+          alarm). Run fewer pumps for a gentler ramp, all four once you want to get hot. Climb the
+          blue sock of the P-T diagram: above 177 °C raise pressure with temperature, staying
+          between the upper (overpressure) and lower (saturation margin) boundaries. The P-T
+          envelope high and low alarms sound if you leave the envelope, and sustained violations
+          cost points. Manage the level swell with letdown (target 40–70%).</li>
+          <li>For pressure, fine balance matters: the charging and letdown sliders step
+          in <b>0.1 kg/s</b> and have − and + buttons (hold to repeat). The CVCS panel shows
+          the net flow; a small positive net raises pressure and level, a small negative net
+          lowers them.</li>
+          <li>Finish at 155 bar and 291 °C (PRZ at ~345 °C does this).</li>
+        </ul>
+      </section>
 
-    <h3>Phase 2 — Heatup &amp; pressurization</h3>
-    <ul>
-      <li>Raise pressure to ~30 bar with charging &gt; letdown, then start the 4 RCPs
-      (they need ≥ 24 bar and trip below ~20 bar).</li>
-      <li>Energize pressurizer heaters. While solid, thermal expansion drives pressure up
-      fast — bleed with letdown to stay in the green domain of the <b>P-T diagram</b>
-      ("chaussette", right-hand panel): max 31 bar until 177 °C.</li>
-      <li>When PRZ temperature &gt; ~230 °C, drain (letdown &gt; charging) to draw a steam
-      bubble. Pressure then follows PRZ saturation temperature: heaters raise it, spray lowers it.</li>
-      <li><b>The reactor coolant pumps are your heat source.</b> Each running pump
-      dissipates its ~5.9 MW of shaft power straight into the primary water, so pump
-      count sets the heatup rate: 1 pump ≈ 9 °C/h, 4 pumps ≈ 52 °C/h. Stay under the
-      <b>56 °C/h</b> fatigue limit (HEATUP indicator / HEATUP RATE HI alarm) — run fewer
-      pumps for a gentler ramp, all four once you want to get hot. Climb the blue sock
-      of the P-T diagram: above 177 °C raise pressure with temperature, staying between
-      the upper (overpressure) and lower (saturation margin) boundaries — alarms
-      P-T ENV HIGH/LOW sound if you leave the envelope, and sustained violations cost
-      points. Manage the level swell with letdown (target 40–70%).</li>
-      <li>For pressure, fine balance matters: the CVCS charging and letdown sliders step
-      in <b>0.1 kg/s</b> and have − / + buttons (hold to repeat). The CVCS panel shows
-      the net flow; a small positive net raises pressure/level, a small negative net
-      lowers them.</li>
-      <li>Finish at 155 bar / 291 °C (PRZ at ~345 °C does this).</li>
-    </ul>
+      <section id="m-3">
+        <h3>Phase 3: Approach to criticality</h3>
+        <ul>
+          <li>Withdraw shutdown banks fully, then the control bank to ~60%.</li>
+          <li>Select Dilute with good charging flow and watch source-range counts climb.
+          Near criticality the startup rate (SUR) rises: go to low time acceleration,
+          stop diluting, and control with rods. Trip setpoint: 5 dpm.</li>
+          <li>Stabilize between 1 kW and 30 MW with |SUR| &lt; 0.3 dpm.</li>
+        </ul>
+      </section>
 
-    <h3>Phase 3 — Approach to criticality</h3>
-    <ul>
-      <li>Withdraw shutdown banks fully, then the control bank to ~60%.</li>
-      <li>Select DILUTE with good charging flow and watch source-range counts climb.
-      Near criticality the startup rate (SUR) rises — go to low time acceleration,
-      stop diluting, and control with rods. Trip setpoint: 5 dpm.</li>
-      <li>Stabilize between 1 kW and 30 MW with |SUR| &lt; 0.3 dpm.</li>
-    </ul>
+      <section id="m-4">
+        <h3>Phase 4: Power ascension and turbine</h3>
+        <ul>
+          <li>Withdraw rods to climb above 8% power. Nuclear heat now dominates: open the
+          <b>steam dump</b> to hold Tavg ≈ 292 °C, and start <b>feedwater</b> gently (cold
+          aux feed overcools the SG if you slam it in).</li>
+          <li>Latch and roll the turbine (needs SG ≥ 60 bar), sync the breaker at 3000 rpm,
+          then raise load to ~300 MWe and close the dump. The reactor follows steam demand
+          through the negative moderator coefficient.</li>
+        </ul>
+      </section>
 
-    <h3>Phase 4 — Power ascension &amp; turbine</h3>
-    <ul>
-      <li>Withdraw rods to climb above 8% power. Nuclear heat now dominates: open the
-      <b>steam dump</b> to hold Tavg ≈ 292 °C, and start <b>feedwater</b> gently (cold
-      aux feed overcools the SG if you slam it in).</li>
-      <li>Latch &amp; roll the turbine (needs SG ≥ 60 bar), sync the breaker at 3000 rpm,
-      then raise load to ~300 MWe and close the dump. The reactor follows steam demand
-      through the negative moderator coefficient.</li>
-    </ul>
+      <section id="m-5">
+        <h3>Phase 5: Ramp to 100%</h3>
+        <p>Raise the load setpoint stepwise to 1100 MWe. Keep Tavg on the program
+        (no-load 291 °C rising to 306.5 °C by 60% load, then flat; the dashed line on the Tavg
+        trend shows it) by withdrawing rods and diluting boron. Match feedwater to steam flow, keep
+        SG level 40–60% and all 4 RCPs running.</p>
+      </section>
 
-    <h3>Phase 5 — Ramp to 100%</h3>
-    <ul>
-      <li>Raise the load setpoint stepwise to 1100 MWe. Keep Tavg on the program
-      (no-load 291 °C rising to 306.5 °C by 60% load, then flat — see T REF indicator)
-      by withdrawing rods and diluting boron. Match feedwater to steam flow, keep
-      SG level 40–60% and all 4 RCPs running.</li>
-    </ul>
+      <section id="m-6">
+        <h3>Phase 6: Full power</h3>
+        <p>Hold ≥ 1078 MWe with every parameter in limits for the hold time
+        (5 minutes in Manual and Auto, 90 seconds in Semi-auto) to finish.</p>
+      </section>
 
-    <h3>Phase 6 — Steady state</h3>
-    <ul><li>Hold &ge; 1078 MWe with every parameter in limits for the hold time
-    (5 minutes real / 90 seconds beginner) to finish.</li></ul>
+      <section id="m-ctl">
+        <h3>Controls</h3>
+        <dl>
+          <dt>Reactivity</dt><dd>Control bank and shutdown banks (In, Hold, Out), CVCS makeup (Borate, Normal, Dilute), reactor trip reset.</dd>
+          <dt>Pressurizer</dt><dd>Proportional and backup heaters (pressure up), spray (pressure down), PORV indication.</dd>
+          <dt>CVCS</dt><dd>Charging and letdown flow. Sets inventory, water-solid pressure and boron transport.</dd>
+          <dt>Coolant pumps</dt><dd>Four RCPs: heat source and flow. Need ≥ 24 bar to run.</dd>
+          <dt>Steam dump and feedwater</dt><dd>Steam dump controls Tavg, feedwater controls SG level.</dd>
+          <dt>Turbine-generator</dt><dd>Latch and roll, sync breaker, load setpoint.</dd>
+        </dl>
+      </section>
 
-    <h3>Quick controls reference</h3>
-    <ul>
-      <li><b>Reactivity:</b> control bank &amp; shutdown banks (IN/HOLD/OUT), CVCS makeup
-      (BORATE/NORMAL/DILUTE), RESET RX TRIP.</li>
-      <li><b>Pressurizer:</b> proportional + backup heaters (pressure up), spray (pressure
-      down), PORV indication.</li>
-      <li><b>CVCS:</b> charging &amp; letdown flow &mdash; sets inventory, water-solid
-      pressure and boron transport.</li>
-      <li><b>RCPs:</b> 4 coolant pumps &mdash; heat source and flow; need &ge; 24 bar to run.</li>
-      <li><b>Secondary:</b> steam dump (Tavg control), feedwater (SG level).</li>
-      <li><b>Turbine-generator:</b> latch &amp; roll, sync breaker, load setpoint.</li>
-    </ul>
-
-    <h3>Trips to avoid</h3>
-    <p>High neutron flux (118% Pn), high startup rate (5 dpm real / 9 beginner), PRZ pressure
-    &lt; 131 / &gt; 169 bar (safety valves lift at 172), core-outlet temperature &gt; 330 °C,
-    SG level &lt; 15%, fewer than 4 RCPs above 30% power, and low PRZ level at power. Beginner
-    raises the startup-rate trip and softens the score penalties, but the protective logic is
-    the same plant.</p>
-    <button class="btn" id="modalClose">CLOSE</button>
+      <section id="m-trips">
+        <h3>Trips to avoid</h3>
+        <p>High neutron flux (118% Pn), high startup rate (5 dpm in Manual and Auto, 9 in
+        Semi-auto), PRZ pressure &lt; 131 or &gt; 169 bar (safety valves lift at 172), core-outlet
+        temperature &gt; 330 °C, SG level &lt; 15%, fewer than 4 RCPs above 30% power, and low PRZ
+        level at power. Semi-auto raises the startup-rate trip and softens the score penalties, but
+        the protective logic is the same plant.</p>
+        <p>After a trip, the red plate on the plant view names the cause. Once power has settled,
+        press <b>Reset trip</b> to recover.</p>
+      </section>
+    </article>
   </div>
-</div>
+</dialog>
 
-<script src="js/water.js?v=5"></script>
-<script src="js/simulation.js?v=5"></script>
-<script src="js/phases.js?v=5"></script>
-<script src="js/autopilot.js?v=5"></script>
-<script src="js/ptdiagram.js?v=5"></script>
-<script src="js/diagram.js?v=5"></script>
-<script src="js/instruments.js?v=5"></script>
-<script src="js/panels.js?v=5"></script>
-<script src="js/main.js?v=5"></script>
+<noscript><p class="noscript">This simulator needs JavaScript to run.</p></noscript>
+
+<script src="js/water.js?v=6"></script>
+<script src="js/simulation.js?v=6"></script>
+<script src="js/phases.js?v=6"></script>
+<script src="js/autopilot.js?v=6"></script>
+<script src="js/theme.js?v=6"></script>
+<script src="js/ptdiagram.js?v=6"></script>
+<script src="js/diagram.js?v=6"></script>
+<script src="js/instruments.js?v=6"></script>
+<script src="js/panels.js?v=6"></script>
+<script src="js/main.js?v=6"></script>
 </body>
 </html>

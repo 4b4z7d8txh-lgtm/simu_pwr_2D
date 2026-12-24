@@ -1,141 +1,156 @@
-/* Control panels, indicators, annunciator, checklist — DOM construction and binding. */
+/* Operator interface: control bench, procedure, event log, annunciator and
+ * plant data. DOM construction and binding only; the plant lives in
+ * simulation.js and is touched here through sim.ctrl and its action methods. */
 var PWR = (typeof window !== 'undefined') ? (window.PWR = window.PWR || {}) : {};
 
 PWR.Panels = function (sim) {
   var $ = function (id) { return document.getElementById(id); };
-  var acked = {}, lastEvtCount = 0;
+  var each = function (list, fn) { Array.prototype.forEach.call(list, fn); };
+  function icon(n) { return '<svg class="ic" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  // write to the DOM only when something actually changed
+  function text(el, v) { v = String(v); if (el._t !== v) { el._t = v; el.textContent = v; } }
+  function flag(el, cls, on) { on = !!on; if (el['_c' + cls] !== on) { el['_c' + cls] = on; el.classList.toggle(cls, on); } }
+  var num = PWR.ui.num;
+  function css(el, prop, v) { if (el['_s' + prop] !== v) { el['_s' + prop] = v; el.style.setProperty(prop, v); } }
 
-  /* ---------------- side panels ---------------- */
-  function seg(id, opts) {
-    return '<div class="seg" id="' + id + '">' + opts.map(function (o, i) {
-      return '<button data-i="' + i + '">' + o + '</button>';
+  /* ---------------- building blocks ---------------- */
+  function seg(id, label, opts) {
+    return '<div class="seg" id="' + id + '" role="group" aria-label="' + label + '">' + opts.map(function (o, i) {
+      return '<button data-i="' + i + '" aria-pressed="false">' + o + '</button>';
     }).join('') + '</div>';
   }
-  function slider(id, label, min, max, val, unit, step) {
+  // long and short form of a label; the short one shows in the narrowest groups
+  function either(long, short) { return '<span class="w">' + long + '</span><span class="n">' + short + '</span>'; }
+  function fader(id, label, min, max, val, unit, step, short) {
     step = step || 1;
-    return '<div class="row"><label>' + label + '</label>' +
-      '<button class="btn nudge" id="' + id + 'Dn" title="−' + step + ' ' + unit + '">−</button>' +
-      '<input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '">' +
-      '<button class="btn nudge" id="' + id + 'Up" title="+' + step + ' ' + unit + '">+</button>' +
-      '<span class="val" id="' + id + 'V">' + val + ' ' + unit + '</span></div>';
+    return '<div class="ctl fader"><div class="ctl-l"><label for="' + id + '">' + (short ? either(label, short) : label) + '</label>' +
+      '<output id="' + id + 'V" for="' + id + '"></output></div><div class="fader-r">' +
+      '<button class="btn nudge" id="' + id + 'Dn" title="−' + step + ' ' + unit + '" aria-label="' + label + ': decrease by ' + step + ' ' + unit + '">−</button>' +
+      '<input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '" data-unit="' + unit + '">' +
+      '<button class="btn nudge" id="' + id + 'Up" title="+' + step + ' ' + unit + '" aria-label="' + label + ': increase by ' + step + ' ' + unit + '">+</button>' +
+      '</div></div>';
+  }
+  // <span class="x"> marks words that give way when the group gets narrow
+  function bank(key, name, kind, cls) {
+    return '<div class="ctl"><div class="ctl-l"><span><i class="sw ' + cls + '"></i>' + name + '<span class="x"> ' + kind + '</span></span><output id="' + key + 'Pos"></output></div>' +
+      '<div class="bar ' + cls + '"><i id="' + key + 'Bar"></i></div>' + seg('seg' + key.toUpperCase(), name + ' ' + kind, ['In', 'Hold', 'Out']) + '</div>';
+  }
+  function cell(label, body) { return '<div class="ctl"><div class="ctl-l"><span>' + label + '</span></div>' + body + '</div>'; }
+  function group(id, grp, title, tag, body, short) {
+    return '<section class="grp pane" id="' + id + '" data-grp="' + grp + '">' +
+      '<h3><button class="grp-h" aria-expanded="true" title="' + title + ' (' + tag + ')"><span class="t">' + (short ? either(title, short) : title) + '</span><span class="badge">' + icon('lock') + 'Auto</span><abbr>' + tag + '</abbr>' + icon('chev') + '</button></h3>' +
+      '<div class="grp-b">' + body + '</div></section>';
   }
 
-  $('sideScroll').innerHTML =
-    '<div class="pnl" id="pnlFuel" data-grp="mech"><h3>FUEL HANDLING<i>PMC</i></h3><div class="bd">' +
-      '<div class="row"><button class="btn go" id="btnLoad">LOAD CORE</button>' +
-      '<div class="posbar"><div id="loadBar"></div></div><span class="val" id="loadPct">0%</span></div>' +
-      '<div class="row"><button class="btn" id="btnHead">INSTALL VESSEL HEAD</button>' +
-      '<button class="btn" id="btnFill">FILL &amp; VENT RCS</button></div>' +
-    '</div></div>' +
+  /* ---------------- control bench ---------------- */
+  $('bench').innerHTML =
+    group('gReact', 'react', 'Reactivity', 'RGL',
+      '<div class="cols">' + bank('cb', 'Control', 'bank', 'cb') + bank('sd', 'Shutdown', 'banks', 'sd') + '</div>' +
+      '<div class="cols boron"><div class="ctl"><div class="ctl-l"><span>Boron<span class="x"> makeup</span></span><output id="boronV"></output></div>' +
+        seg('segBor', 'CVCS makeup', ['Borate', 'Normal', 'Dilute']) + '</div>' +
+      '<div class="ctl"><div class="ctl-l"><span id="protName"></span></div><button class="btn" id="btnReset">Reset trip</button></div></div>') +
 
-    '<div class="pnl" data-grp="react"><h3>REACTIVITY CONTROL<i>RGL</i></h3><div class="bd">' +
-      '<div class="row"><label>Control bank</label>' + seg('segCB', ['IN', 'HOLD', 'OUT']) +
-      '<div class="posbar"><div id="cbBar"></div></div><span class="val" id="cbPos">0%</span></div>' +
-      '<div class="row"><label>Shutdown banks</label>' + seg('segSD', ['IN', 'HOLD', 'OUT']) +
-      '<div class="posbar"><div id="sdBar"></div></div><span class="val" id="sdPos">0%</span></div>' +
-      '<div class="row"><label>CVCS makeup</label>' + seg('segBor', ['BORATE', 'NORMAL', 'DILUTE']) +
-      '<span class="val" id="boronV"></span></div>' +
-      '<div class="row"><button class="btn" id="btnReset">RESET RX TRIP</button>' +
-      '<span class="mini" id="tripMsg"></span></div>' +
-    '</div></div>' +
+    group('gPress', 'press', 'Pressurizer', 'RCP-PZR',
+      '<div class="cols prz">' + fader('slHeat', 'Prop. heaters', 0, 100, 0, '%', 1, 'Heaters') +
+        cell('Backup', '<button class="btn sw-btn" id="btnBkup" aria-pressed="false" aria-label="Backup heaters"><i class="lamp amber"></i><span>Off</span></button>') +
+        fader('slSpray', 'Spray valve', 0, 100, 0, '%', 1, 'Spray') +
+        cell('PORV', '<span class="ind-l" id="porvInd"><i class="lamp red"></i><span>Shut</span></span>') + '</div>') +
 
-    '<div class="pnl" data-grp="press"><h3>PRESSURIZER<i>RCP-PZR</i></h3><div class="bd">' +
-      slider('slHeat', 'Prop. heaters', 0, 100, 0, '%') +
-      '<div class="row"><label>Backup heaters</label><button class="btn" id="btnBkup">OFF</button>' +
-      '<span class="lamp" id="lpBkup"></span><label style="min-width:0">PORV</label><span class="lamp red" id="lpPorv"></span></div>' +
-      slider('slSpray', 'Spray valve', 0, 100, 0, '%') +
-    '</div></div>' +
+    group('gCvcs', 'press', 'CVCS', 'RCV',
+      fader('slChg', 'Charging flow', 0, 40, 5, 'kg/s', 0.1, 'Charging') + fader('slLtd', 'Letdown flow', 0, 40, 5, 'kg/s', 0.1, 'Letdown') +
+      '<p class="note" id="cvcsNet"></p>') +
 
-    '<div class="pnl" data-grp="press"><h3>CVCS — CHARGING / LETDOWN<i>RCV</i></h3><div class="bd">' +
-      slider('slChg', 'Charging flow', 0, 40, 5, 'kg/s', 0.1) +
-      slider('slLtd', 'Letdown flow', 0, 40, 5, 'kg/s', 0.1) +
-      '<div class="row mini"><span id="cvcsNet"></span></div>' +
-    '</div></div>' +
+    group('gRcp', 'rcp', 'Coolant pumps', 'GMPP',
+      '<div class="pumps">' + [0, 1, 2, 3].map(function (i) {
+        return '<button class="btn sw-btn" data-rcp="' + i + '" aria-pressed="false" aria-label="Reactor coolant pump ' + (i + 1) + '"><i class="lamp"></i><span>RCP ' + (i + 1) + '</span></button>';
+      }).join('') + '</div><p class="note" id="rcpNote"></p>', 'Pumps') +
 
-    '<div class="pnl" data-grp="rcp"><h3>REACTOR COOLANT PUMPS<i>GMPP</i></h3><div class="bd"><div class="row" id="rcpRow">' +
-      [0, 1, 2, 3].map(function (i) {
-        return '<button class="btn" data-rcp="' + i + '">RCP ' + (i + 1) + ' <span class="lamp" id="lpRcp' + i + '"></span></button>';
-      }).join('') +
-    '</div></div></div>' +
+    group('gDump', 'sec', 'Steam and feed', 'GCT/ARE',
+      fader('slDump', 'Steam dump', 0, 100, 0, '%') + fader('slFeed', 'Feedwater', 0, 110, 0, '%') +
+      '<p class="note"><span id="sgFlows"></span><span class="w"> kg/s</span></p>', 'Steam, feed') +
 
-    '<div class="pnl" data-grp="sec"><h3>STEAM DUMP &amp; FEEDWATER<i>GCT / ARE</i></h3><div class="bd">' +
-      slider('slDump', 'Steam dump', 0, 100, 0, '%') +
-      slider('slFeed', 'Feedwater', 0, 110, 0, '%') +
-      '<div class="row mini"><span id="sgFlows"></span></div>' +
-    '</div></div>' +
+    group('gTurb', 'sec', 'Turbine-generator', 'GTA',
+      '<div class="cols">' + cell('<span class="y">Turbine </span><output id="rpmV"></output>', '<button class="btn sw-btn" id="btnLatch" aria-label="Latch and roll the turbine"><i class="lamp"></i><span>Latch<span class="x"> &amp; roll</span></span></button>') +
+        cell('Breaker <output id="brkV"></output>', '<button class="btn sw-btn" id="btnSync" aria-label="Synchronize: close the generator breaker"><i class="lamp"></i><span>Sync<span class="x">hronize</span></span></button>') + '</div>' +
+      fader('slLoad', 'Load setpoint', 0, 1120, 0, 'MWe', 10) + '<p class="note" id="genNote"></p>');
 
-    '<div class="pnl" data-grp="sec"><h3>TURBINE — GENERATOR<i>GTA</i></h3><div class="bd">' +
-      '<div class="row"><button class="btn" id="btnLatch">LATCH &amp; ROLL</button>' +
-      '<button class="btn" id="btnSync">SYNC BREAKER</button><span class="lamp" id="lpSync"></span>' +
-      '<span class="val" id="rpmV">0 rpm</span></div>' +
-      slider('slLoad', 'Load setpoint', 0, 1120, 0, 'MWe', 10) +
-    '</div></div>';
+  // fueling only exists in phase 1, so it lives with the procedure
+  $('fuelBox').innerHTML = group('gFuel', 'mech', 'Fueling', 'PMC',
+    '<div class="ctl"><div class="ctl-l"><span>Fuel assemblies loaded</span><output id="loadPct"></output></div><div class="bar"><i id="loadBar"></i></div></div>' +
+    '<div class="fuel-b"><button class="btn" id="btnLoad">Load core</button><button class="btn" id="btnHead">Install head</button>' +
+    '<button class="btn" id="btnFill">Fill and vent</button></div>');
 
-  /* make every control section in the scrolling column collapsible (click header) */
-  Array.prototype.forEach.call($('sideScroll').querySelectorAll('.pnl > h3'), function (h) {
-    var chev = document.createElement('span');
-    chev.className = 'clp'; chev.textContent = '▾';
-    h.appendChild(chev);
-    h.addEventListener('click', function () { h.parentNode.classList.toggle('collapsed'); });
+  // every control group folds away: click its header
+  each(document.querySelectorAll('.grp-h'), function (h) {
+    h.addEventListener('click', function () {
+      var shut = h.closest('.grp').classList.toggle('shut');
+      h.setAttribute('aria-expanded', String(!shut));
+    });
   });
 
-  /* segment switches */
+  /* ---------------- switches ---------------- */
+  function pressed(btns, i) {
+    each(btns, function (b, j) { var v = String(j === i); if (b._p !== v) { b._p = v; b.setAttribute('aria-pressed', v); } });
+  }
   function bindSeg(id, fn, def) {
     var el = $(id), btns = el.querySelectorAll('button');
-    function set(i) {
-      btns.forEach(function (b, j) { b.classList.toggle('on', j === i); b.classList.toggle('down', j === i && i === 0); });
-      fn(i);
-    }
-    btns.forEach(function (b) {
-      b.addEventListener('click', function () { set(+b.dataset.i); });
-    });
-    set(def);
-    el._set = set;
+    el._show = function (i) { pressed(btns, i); };
+    el._set = function (i) { el._show(i); fn(i); };
+    each(btns, function (b) { b.addEventListener('click', function () { el._set(+b.dataset.i); }); });
+    el._set(def);
   }
   bindSeg('segCB', function (i) { sim.ctrl.rodDir = i - 1; }, 1);
   bindSeg('segSD', function (i) { sim.ctrl.sdDir = i - 1; }, 1);
   bindSeg('segBor', function (i) { sim.ctrl.cvcs = ['borate', 'normal', 'dilute'][i]; }, 1);
 
-  function bindSlider(id, fn, unit) {
-    var el = $(id);
-    var step = parseFloat(el.step) || 1;
-    var dec = step < 1 ? 1 : 0;
-    var mn = parseFloat(el.min), mx = parseFloat(el.max);
-    function apply() {
-      var v = +el.value;
-      fn(v); $(id + 'V').textContent = v.toFixed(dec) + ' ' + unit;
+  /* ---------------- faders ---------------- */
+  var faders = {};
+  function bindFader(id, key) {
+    var el = $(id), out = $(id + 'V'), step = parseFloat(el.step) || 1, dec = step < 1 ? 1 : 0;
+    var mn = parseFloat(el.min), mx = parseFloat(el.max), held = false, unit = el.dataset.unit;
+    function show() {
+      text(out, (+el.value).toFixed(dec) + ' ' + unit);
+      css(el, '--p', (100 * (el.value - mn) / (mx - mn)).toFixed(1) + '%');
     }
+    function apply() { sim.ctrl[key] = el._v = +el.value; show(); }
     el.addEventListener('input', apply);
+    el.addEventListener('pointerdown', function () { held = true; });
+    ['pointerup', 'pointercancel', 'change', 'blur'].forEach(function (ev) { el.addEventListener(ev, function () { held = false; }); });
     function nudge(d) {
       // snap to the step grid so repeated taps stay tidy (e.g. 5.0, 5.1, 5.2)
-      var v = Math.min(mx, Math.max(mn, Math.round((+el.value + d) / step) * step));
-      el.value = v; apply();
+      el.value = Math.min(mx, Math.max(mn, Math.round((+el.value + d) / step) * step)); apply();
     }
     holdRepeat($(id + 'Dn'), function () { nudge(-step); });
     holdRepeat($(id + 'Up'), function () { nudge(step); });
+    // reflect the plant's value back, so automatic moves show live; never fight a drag
+    faders[id] = function () {
+      var v = Math.max(mn, Math.min(mx, sim.ctrl[key]));
+      if (!held && el._v !== v) { el._v = v; el.value = v; }
+      show();
+    };
+    show();
   }
-  // fire once on press, then auto-repeat while held (mouse or touch)
+  // fire once on press, then auto-repeat while held (mouse, touch or keyboard)
   function holdRepeat(btn, fn) {
     var iv, to;
     function stop() { clearTimeout(to); clearInterval(iv); }
     btn.addEventListener('pointerdown', function (e) {
-      e.preventDefault(); fn();
+      if (e.button) return;
+      e.preventDefault(); stop(); fn();
       to = setTimeout(function () { iv = setInterval(fn, 90); }, 350);
     });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { btn.addEventListener(ev, stop); });
+    btn.addEventListener('click', function (e) { if (e.detail === 0) fn(); });
+    btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
-  bindSlider('slHeat', function (v) { sim.ctrl.heater = v; }, '%');
-  bindSlider('slSpray', function (v) { sim.ctrl.spray = v; }, '%');
-  bindSlider('slChg', function (v) { sim.ctrl.charging = v; }, 'kg/s');
-  bindSlider('slLtd', function (v) { sim.ctrl.letdown = v; }, 'kg/s');
-  bindSlider('slDump', function (v) { sim.ctrl.dump = v; }, '%');
-  bindSlider('slFeed', function (v) { sim.ctrl.feed = v; }, '%');
-  bindSlider('slLoad', function (v) { sim.ctrl.turbTarget = v; }, 'MWe');
+  bindFader('slHeat', 'heater'); bindFader('slSpray', 'spray');
+  bindFader('slChg', 'charging'); bindFader('slLtd', 'letdown');
+  bindFader('slDump', 'dump'); bindFader('slFeed', 'feed');
+  bindFader('slLoad', 'turbTarget');
 
-  $('btnBkup').addEventListener('click', function () {
-    sim.ctrl.heaterBackup = !sim.ctrl.heaterBackup;
-    this.textContent = sim.ctrl.heaterBackup ? 'ON' : 'OFF';
-  });
+  /* ---------------- push-buttons ---------------- */
+  $('btnBkup').addEventListener('click', function () { sim.ctrl.heaterBackup = !sim.ctrl.heaterBackup; });
   $('btnLoad').addEventListener('click', function () { sim.loadFuel(); });
   $('btnHead').addEventListener('click', function () { sim.installHead(); });
   $('btnFill').addEventListener('click', function () { sim.fillAndVent(); });
@@ -144,7 +159,8 @@ PWR.Panels = function (sim) {
   });
   $('btnLatch').addEventListener('click', function () { sim.latchTurbine(); });
   $('btnSync').addEventListener('click', function () { sim.closeBreaker(); });
-  document.querySelectorAll('[data-rcp]').forEach(function (b) {
+  var rcpBtns = document.querySelectorAll('[data-rcp]');
+  each(rcpBtns, function (b) {
     b.addEventListener('click', function () {
       var i = +b.dataset.rcp;
       if (sim.ctrl.rcp[i]) { sim.ctrl.rcp[i] = false; sim.log('RCP ' + (i + 1) + ' stopped.', 'info'); }
@@ -152,75 +168,103 @@ PWR.Panels = function (sim) {
     });
   });
 
-  /* ---------------- autopilot integration ---------------- */
-  // reflect a control's value back into its widget so the player can watch the
-  // computer (or a script) move the sliders and switches in real time
-  function setSlider(id, val) {
-    var el = $(id); if (!el) return;
-    var step = parseFloat(el.step) || 1, dec = step < 1 ? 1 : 0;
-    var v = Math.max(parseFloat(el.min), Math.min(parseFloat(el.max), val));
-    if (document.activeElement !== el) el.value = v;     // don't fight an active drag
-    var unit = el.id === 'slChg' || el.id === 'slLtd' ? 'kg/s'
-             : el.id === 'slLoad' ? 'MWe' : '%';
-    $(id + 'V').textContent = (+el.value).toFixed(dec) + ' ' + unit;
-  }
+  /* ---------------- automatic operator ---------------- */
   this.syncControls = function () {
     var ct = sim.ctrl;
-    setSlider('slHeat', ct.heater); setSlider('slSpray', ct.spray);
-    setSlider('slChg', ct.charging); setSlider('slLtd', ct.letdown);
-    setSlider('slDump', ct.dump); setSlider('slFeed', ct.feed);
-    setSlider('slLoad', ct.turbTarget);
-    $('segCB')._set(ct.rodDir + 1);
-    $('segSD')._set(ct.sdDir + 1);
-    $('segBor')._set({ borate: 0, normal: 1, dilute: 2 }[ct.cvcs]);
-    $('btnBkup').textContent = ct.heaterBackup ? 'ON' : 'OFF';
+    for (var id in faders) faders[id]();
+    $('segCB')._show(ct.rodDir + 1); $('segSD')._show(ct.sdDir + 1);
+    $('segBor')._show({ borate: 0, normal: 1, dilute: 2 }[ct.cvcs]);
+    toggleBtn($('btnBkup'), ct.heaterBackup, ct.heaterBackup ? 'On' : 'Off');
+    each(rcpBtns, function (b, i) { toggleBtn(b, ct.rcp[i]); });
   };
-  // mark the panels the computer is driving (locks their inputs, shows a badge)
+  function toggleBtn(b, on, label) {
+    flag(b, 'lit', on);
+    if (b.hasAttribute('aria-pressed') && b._p !== on) { b._p = on; b.setAttribute('aria-pressed', String(!!on)); }
+    if (label) text(b.lastElementChild, label);
+  }
+  // mark the groups the computer is driving: inputs locked, badge shown
   this.setAutoGroups = function (owned) {
-    Array.prototype.forEach.call($('sideScroll').querySelectorAll('.pnl'), function (p) {
-      p.classList.toggle('auto', !!(owned && owned[p.dataset.grp]));
+    each(document.querySelectorAll('.grp'), function (p) {
+      var a = !!(owned && owned[p.dataset.grp]);
+      p.classList.toggle('auto', a);
+      p.querySelector('.grp-b').inert = a;
     });
   };
 
-  /* ---------------- footer indicators ---------------- */
-  var inds = [
-    ['PWR RANGE', function (s) { return s.powerPct().toFixed(1); }, '%', function (s, v) { return v > 103 ? 2 : v > 100.5 ? 1 : 0; }],
-    ['SRC RANGE', function (s) { return (s.Pn * 1e9).toExponential(1); }, 'cps', 0],
-    ['STARTUP RATE', function (s) { return s.sur.toFixed(2); }, 'dpm', function (s, v) { return v > 3 ? 2 : v > 1.5 ? 1 : 0; }],
-    ['REACTIVITY', function (s) { return Math.max(-9999, Math.round(s.rho)); }, 'pcm', 0],
-    ['BORON', function (s) { return Math.round(s.boron); }, 'ppm', 0],
-    ['T AVG', function (s) { return s.Tavg.toFixed(1); }, '°C', function (s) { return s.alarms.HI_TAVG ? 2 : 0; }],
-    ['T HOT/COLD', function (s) { return s.filled ? s.tHot().toFixed(0) + '/' + s.tCold().toFixed(0) : '--'; }, '°C', function (s) { return s.alarms.HI_TAVG ? 2 : 0; }],
-    ['T REF PROG', function (s) { return PWR.phases.tref(s).toFixed(1); }, '°C', 0],
-    ['HEATUP', function (s) { return s.heatupRate.toFixed(0); }, '°C/h', function (s, v) { var lim = PWR.D.heatupLimit; return Math.abs(v) > lim ? 2 : Math.abs(v) > lim * 0.8 ? 1 : 0; }],
-    ['PUMP HEAT', function (s) { return (s.nPumps() * PWR.C.PUMP_HEAT).toFixed(1); }, 'MW', 0],
-    ['RCS PRESS', function (s) { return s.P.toFixed(1); }, 'bar', function (s, v) { return (s.alarms.PT_HI || s.alarms.PT_LO || v > 160) ? 2 : 0; }],
-    ['P-T WINDOW', function (s) { return Math.round(PWR.ptMin(s.Tavg)) + '-' + Math.round(PWR.ptMax(s.Tavg)); }, 'bar', function (s) { return (s.alarms.PT_HI || s.alarms.PT_LO) ? 2 : 0; }],
-    ['SUBCOOL', function (s) { return s.filled ? s.subcooling().toFixed(0) : '--'; }, 'K', function (s, v) { return s.alarms.LO_SUBCOOL ? 2 : 0; }],
-    ['PRZ LEVEL', function (s) { return s.przLevel.toFixed(0); }, '%', function (s, v) { return (s.alarms.PRZ_HI_L || s.alarms.PRZ_LO_L) ? 2 : 0; }],
-    ['PRZ TEMP', function (s) { return s.Tprz.toFixed(0); }, '°C', 0],
-    ['SG PRESS', function (s) { return s.Psg.toFixed(1); }, 'bar', function (s) { return s.alarms.SG_SAFETY ? 2 : 0; }],
-    ['SG LEVEL', function (s) { return s.sgLevel.toFixed(0); }, '%', function (s, v) { return v < 30 || v > 75 ? 2 : v < 40 || v > 65 ? 1 : 0; }],
-    ['STM / FEED', function (s) { return Math.round(s.steamFlow) + '/' + Math.round(s.feedFlow); }, 'kg/s', 0],
-    ['GENERATOR', function (s) { return Math.round(s.mwe); }, 'MWe', 0],
-    ['SCORE', function (s) { return Math.round(s.score); }, 'pts', 0]
+  /* ---------------- plant data ---------------- */
+  // [label, value, unit, severity(sim, value) -> 0 normal, 1 caution, 2 alarm]
+  var al = function () { var ids = arguments; return function (s) { for (var i = 0; i < ids.length; i++) if (s.alarms[ids[i]]) return 2; return 0; }; };
+  var data = [
+    ['Reactor', [
+      ['Reactor power', function (s) { return s.powerPct().toFixed(1); }, '%', function (s, v) { return v > 103 ? 2 : v > 100.5 ? 1 : 0; }],
+      ['Source range', function (s) { return (s.Pn * 1e9).toExponential(1).replace(/e\+?/, 'E'); }, 'cps'],
+      ['Startup rate', function (s) { return s.coreLoaded > 0 ? num(s.sur, 2) : '–'; }, 'dpm', function (s) { return s.sur > 3 ? 2 : s.sur > 1.5 ? 1 : 0; }],
+      ['Reactivity', function (s) { return num(Math.max(-9999, s.rho)); }, 'pcm'],
+      ['Boron', function (s) { return Math.round(s.boron); }, 'ppm']]],
+    ['Primary circuit', [
+      ['T average', function (s) { return s.Tavg.toFixed(1); }, '°C', al('HI_TAVG')],
+      ['T hot / T cold', function (s) { return s.filled ? s.tHot().toFixed(0) + ' / ' + s.tCold().toFixed(0) : '–'; }, '°C', al('HI_TAVG')],
+      ['T reference program', function (s) { return PWR.phases.tref(s).toFixed(1); }, '°C'],
+      ['Heatup rate', function (s) { return num(s.heatupRate); }, '°C/h', function (s) { var lim = PWR.D.heatupLimit, v = Math.abs(s.heatupRate); return v > lim ? 2 : v > lim * 0.8 ? 1 : 0; }],
+      ['Pump heat', function (s) { return (s.nPumps() * PWR.C.PUMP_HEAT).toFixed(1); }, 'MW'],
+      ['RCS pressure', function (s) { return s.P.toFixed(1); }, 'bar', function (s, v) { return (s.alarms.PT_HI || s.alarms.PT_LO || v > 160) ? 2 : 0; }],
+      ['P-T window', function (s) { return Math.round(PWR.ptMin(s.Tavg)) + '–' + Math.round(PWR.ptMax(s.Tavg)); }, 'bar', al('PT_HI', 'PT_LO')],
+      ['Subcooling', function (s) { return s.filled ? s.subcooling().toFixed(0) : '–'; }, 'K', al('LO_SUBCOOL')]]],
+    ['Pressurizer', [
+      ['Level', function (s) { return s.filled ? s.przLevel.toFixed(0) : '–'; }, '%', al('PRZ_HI_L', 'PRZ_LO_L')],
+      ['Temperature', function (s) { return s.Tprz.toFixed(0); }, '°C']]],
+    ['Secondary circuit', [
+      ['SG pressure', function (s) { return s.Psg.toFixed(1); }, 'bar', al('SG_SAFETY')],
+      ['SG level', function (s) { return s.sgLevel.toFixed(0); }, '%', function (s, v) { return v < 30 || v > 75 ? 2 : v < 40 || v > 65 ? 1 : 0; }],
+      ['Steam / feed flow', function (s) { return Math.round(s.steamFlow) + ' / ' + Math.round(s.feedFlow); }, 'kg/s'],
+      ['Generator', function (s) { return Math.round(s.mwe); }, 'MWe']]]
   ];
-  document.getElementById('readoutGrid').innerHTML = inds.map(function (d, i) {
-    return '<div class="ind" id="cell' + i + '"><span class="lb">' + d[0] + '</span><span class="vl" id="ind' + i + '"></span><span class="un">' + d[2] + '</span></div>';
+  var cells = [];
+  $('readoutGrid').innerHTML = data.map(function (g) {
+    return '<h3>' + g[0] + '</h3><dl>' + g[1].map(function (d) {
+      cells.push(d);
+      return '<div class="rd"><dt>' + d[0] + '</dt><dd><b></b> <span>' + d[2] + '</span></dd></div>';
+    }).join('') + '</dl>';
   }).join('');
+  each($('readoutGrid').querySelectorAll('.rd'), function (el, i) { cells[i].row = el; cells[i].out = el.querySelector('b'); });
+
+  // the few values an operator never wants to lose sight of (phone header)
+  var vit = [
+    ['Power', function (s) { return s.powerPct().toFixed(1); }, '%', 'HI_FLUX'],
+    ['Tavg', function (s) { return s.Tavg.toFixed(0); }, '°C', 'HI_TAVG'],
+    ['Pressure', function (s) { return s.P.toFixed(1); }, 'bar', 'PT_HI', 'PT_LO', 'PRZ_HI_P', 'PRZ_LO_P'],
+    ['PRZ', function (s) { return s.filled ? s.przLevel.toFixed(0) : '–'; }, '%', 'PRZ_HI_L', 'PRZ_LO_L'],
+    ['SG', function (s) { return s.sgLevel.toFixed(0); }, '%', 'SG_LO_L', 'SG_HI_L'],
+    ['SUR', function (s) { return s.coreLoaded > 0 ? num(s.sur, 2) : '–'; }, 'dpm', 'HI_SUR']
+  ];
+  $('vitals').innerHTML = vit.map(function (v) { return '<div><span>' + v[0] + '</span><b></b><small>' + v[2] + '</small></div>'; }).join('');
+  var vitEl = $('vitals').children;
+
+  // inset in the corner of the P-T diagram that the plant never visits in normal operation
+  var ptc = [
+    ['Pressure', function (s) { return s.P.toFixed(1); }, 'bar', al('PT_HI', 'PT_LO')],
+    ['Allowed', function (s) { return Math.round(PWR.ptMin(s.Tavg)) + '–' + Math.round(PWR.ptMax(s.Tavg)); }, ''],
+    ['Subcooling', function (s) { return s.filled ? s.subcooling().toFixed(0) : '–'; }, 'K', al('LO_SUBCOOL')],
+    ['Heatup', function (s) { return num(s.heatupRate); }, '°C/h', al('HI_HEATUP')]
+  ];
+  $('ptInfo').innerHTML = ptc.map(function (d) { return '<div><dt>' + d[0] + '</dt><dd><b></b> <span>' + d[2] + '</span></dd></div>'; }).join('');
+  each($('ptInfo').children, function (el, i) { ptc[i].row = el; ptc[i].out = el.querySelector('b'); });
 
   /* ---------------- annunciator ---------------- */
+  // [alarm id, window text, protective limit?]
   var annDefs = [
-    ['RX_TRIP', 'REACTOR TRIP'], ['TURB_TRIP', 'TURBINE TRIP'], ['HI_FLUX', 'HI NEUTRON FLUX'],
-    ['HI_SUR', 'HI STARTUP RATE'], ['PRZ_HI_P', 'PRZ PRESS HI'], ['PRZ_LO_P', 'PRZ PRESS LO'],
-    ['PRZ_HI_L', 'PRZ LEVEL HI'], ['PRZ_LO_L', 'PRZ LEVEL LO'], ['PORV', 'PORV OPEN'],
-    ['PT_HI', 'P-T ENV HIGH'], ['PT_LO', 'P-T ENV LOW'], ['LO_SUBCOOL', 'SUBCOOL LOW'], ['HI_HEATUP', 'HEATUP RATE HI'],
-    ['SG_LO_L', 'SG LEVEL LO'], ['SG_HI_L', 'SG LEVEL HI'], ['SG_SAFETY', 'SG SAFETY VLV'],
-    ['HI_TAVG', 'TAVG HI'], ['LO_FLOW', 'RCS FLOW LO'], ['HTR_UNCOV', 'PRZ HTR UNCOV']
+    ['RX_TRIP', 'Reactor trip', 1], ['TURB_TRIP', 'Turbine trip', 1], ['HI_FLUX', 'Neutron flux high', 1],
+    ['HI_SUR', 'Startup rate high', 1], ['PRZ_HI_P', 'PRZ pressure high', 1], ['PRZ_LO_P', 'PRZ pressure low', 1],
+    ['PORV', 'PORV open', 1], ['SG_SAFETY', 'SG safety valve', 1], ['HI_TAVG', 'Tavg high', 1], ['LO_FLOW', 'RCS flow low', 1],
+    ['PT_HI', 'P-T envelope high'], ['PT_LO', 'P-T envelope low'], ['LO_SUBCOOL', 'Subcooling low'], ['HI_HEATUP', 'Heatup rate high'],
+    ['PRZ_HI_L', 'PRZ level high'], ['PRZ_LO_L', 'PRZ level low'], ['HTR_UNCOV', 'PRZ heaters bare'],
+    ['SG_HI_L', 'SG level high'], ['SG_LO_L', 'SG level low']
   ];
   $('annunciator').innerHTML = annDefs.map(function (d) {
-    return '<div class="ann" id="ann_' + d[0] + '">' + d[1] + '</div>';
-  }).join('') + '<button id="ackBtn">ACK</button>';
+    return '<div class="ann' + (d[2] ? ' prot' : '') + '" id="ann_' + d[0] + '">' + d[1] + '</div>';
+  }).join('') + '<p class="ann-none">No active alarms</p><button id="ackBtn" title="Acknowledge alarms: stops the flashing">Acknowledge</button>';
+  var acked = {};
+  var annEl = annDefs.map(function (d) { return $('ann_' + d[0]); });
   $('ackBtn').addEventListener('click', function () {
     for (var k in sim.alarms) if (sim.alarms[k]) acked[k] = true;
   });
@@ -240,82 +284,165 @@ PWR.Panels = function (sim) {
     } catch (e) { /* audio unavailable */ }
   }
   $('muteBtn').addEventListener('click', function () {
-    muted = !muted; this.textContent = muted ? '🔇' : '🔊';
+    muted = !muted;
+    this.setAttribute('aria-pressed', String(muted));
+    this.title = muted ? 'Alarm sound is off' : 'Mute alarm sound';
+    this.querySelector('use').setAttribute('href', muted ? '#i-mute' : '#i-sound');
   });
 
-  /* ---------------- per-frame refresh ---------------- */
-  var wasTripped = false;
-  var self = this;
-  this.refresh = function () {
-    var s = sim;
-    self.syncControls();        // show live control positions (incl. autopilot)
-    if (s.tripped && !wasTripped) { $('segCB')._set(1); $('segSD')._set(1); }
-    wasTripped = s.tripped;
-    // fueling panel visibility
-    $('pnlFuel').style.display = s.phase === 0 ? '' : 'none';
-    $('loadBar').style.width = s.coreLoaded + '%';
-    $('loadPct').textContent = Math.round(s.coreLoaded) + '%';
-    $('cbBar').style.width = s.cbPos + '%';
-    $('cbPos').textContent = s.cbPos.toFixed(0) + '%';
-    $('sdBar').style.width = s.sdPos + '%';
-    $('sdPos').textContent = s.sdPos.toFixed(0) + '%';
-    $('boronV').textContent = Math.round(s.boron) + ' ppm';
-    $('lpBkup').classList.toggle('on', s.ctrl.heaterBackup);
-    $('lpPorv').classList.toggle('on', s.porvOpen);
-    $('tripMsg').textContent = s.tripped ? 'TRIPPED: ' + s.tripReason : '';
-    for (var i = 0; i < 4; i++) $('lpRcp' + i).classList.toggle('on', s.ctrl.rcp[i]);
-    $('rpmV').textContent = Math.round(s.rpm) + ' rpm';
-    $('lpSync').classList.toggle('on', s.ctrl.breaker);
-    $('sgFlows').textContent = 'steam ' + Math.round(s.steamFlow) + ' kg/s · feed ' + Math.round(s.feedFlow) +
-      ' kg/s · dump ' + Math.round(s.qDump) + ' MW';
-    var net = s.ctrl.charging - s.ctrl.letdown;
-    $('cvcsNet').textContent = 'net ' + (net >= 0 ? '+' : '') + net.toFixed(1) + ' kg/s ' +
-      (Math.abs(net) < 0.05 ? '(balanced)' : net > 0 ? '(filling →pressure/level up)' : '(draining →pressure/level down)');
+  /* ---------------- procedure ---------------- */
+  var STEPS = ['Refueling', 'Heatup', 'Criticality', 'Turbine', 'Ramp', 'Full power'];
+  $('steps').innerHTML = STEPS.map(function (n, i) {
+    return '<li title="Phase ' + (i + 1) + ': ' + n + '"><b>' + (i + 1) + '</b>' + icon('check') + '<span>' + n + '</span></li>';
+  }).join('');
+  var stepEl = $('steps').children, shownPhase = -1, objEl = [];
 
-    inds.forEach(function (d, i) {
-      var el = $('ind' + i), v = d[1](s);
-      el.textContent = v;
-      var sev = typeof d[3] === 'function' ? d[3](s, parseFloat(v)) : 0;
-      el.className = 'vl' + (sev === 2 ? ' alarm' : sev === 1 ? ' warn' : '');
-      var cell = $('cell' + i);
-      if (cell) cell.className = 'ind' + (sev === 2 ? ' alarmcell' : sev === 1 ? ' warncell' : '');
+  // phase names come from the procedure as "MODE 3→2 — APPROACH TO CRITICALITY"
+  function splitName(n) {
+    var m = /^(MODE [^ ]+) — (.+)$/.exec(n), t = m ? m[2] : n;
+    t = t.charAt(0) + t.slice(1).toLowerCase();
+    return [t.replace(' — ', ', ').replace(' & ', ' and '), m ? 'Mode ' + m[1].slice(5) : ''];
+  }
+  // briefs name the modes and the heatup limit as the switch, the alarm and the manual do
+  function brief(t) {
+    return t.replace('5 min real / 90 s beginner', '5 min in Manual and Auto, 90 s in Semi-auto').replace('60°C/h', '56°C/h');
+  }
+  function showPhase(i) {
+    shownPhase = i;
+    var ph = PWR.phases.list[i], nm = splitName(ph.name);
+    text($('phaseName'), nm[0]); text($('phaseMode'), nm[1]); text($('nextPhase'), 'Phase ' + (i + 1) + ' of ' + STEPS.length + ': ' + STEPS[i]); text($('phaseBrief'), brief(ph.brief));
+    each(stepEl, function (li, j) {
+      li.className = j < i ? 'done' : j === i ? 'now' : '';
+      if (j === i) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
     });
+    $('objectives').innerHTML = ph.objectives.map(function (o) { return '<li>' + icon('check') + '<span></span></li>'; }).join('');
+    objEl = $('objectives').children;
+    each(objEl, function (li, j) { li.lastElementChild.textContent = ph.objectives[j].text.replace('FUELING', 'Fueling'); });
+    briefFit();
+  }
+  // offer the full brief only when it is actually cut off
+  function briefFit() {
+    var p = $('phaseBrief');
+    if (!$('phase').classList.contains('open')) $('briefMore').hidden = p.scrollHeight <= p.clientHeight + 2;
+  }
+  window.addEventListener('resize', briefFit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(briefFit);
+  $('briefMore').addEventListener('click', function () {
+    var open = $('phase').classList.toggle('open');
+    this.setAttribute('aria-expanded', String(open));
+    this.textContent = open ? 'Show less' : 'Show full brief';
+  });
 
-    var anyNew = false;
-    annDefs.forEach(function (d) {
-      var on = !!s.alarms[d[0]];
-      var el = $('ann_' + d[0]);
+  /* ---------------- event log ---------------- */
+  var lastEvt = null;
+  // the plant model writes some entries in capitals; the log reads as prose
+  function prose(msg) {
+    var m = /^PHASE COMPLETE → (.+)$/.exec(msg);
+    if (m) return 'Phase complete. Next: ' + splitName(m[1])[0].toLowerCase() + '.';
+    return msg.replace(/^REACTOR TRIP/, 'Reactor trip').replace('REACTOR CRITICAL', 'Reactor critical')
+      .replace('UNIT AT 100% POWER — STARTUP COMPLETE', 'Unit at 100% power, startup complete');
+  }
+  function refreshLog(s) {
+    // compare the newest entry, not the count: the log is capped and rolls over
+    var newest = s.events[s.events.length - 1];
+    if (!newest || newest === lastEvt) return;
+    lastEvt = newest;
+    var ol = $('eventLog'); ol.textContent = '';
+    s.events.slice(-80).reverse().forEach(function (e) {
+      var li = document.createElement('li'), t = document.createElement('time'), m = document.createElement('span');
+      li.className = e.kind; t.textContent = pad(Math.floor(e.t / 3600)) + ':' + pad(Math.floor(e.t / 60) % 60);
+      m.textContent = prose(e.msg); li.appendChild(t); li.appendChild(m); ol.appendChild(li);
+    });
+    var tk = $('ticker'); tk.className = newest.kind; tk.textContent = prose(newest.msg);
+  }
+
+  /* ---------------- refresh ---------------- */
+  var wasTripped = false, shownTrip = null, slow = 0, nextEl, self = this;
+  this.trips = 0;                      // reactor trips this run, for the report
+
+  this.refresh = function (now) {
+    var s = sim;
+    self.syncControls();
+    if (s.tripped && !wasTripped) { $('segCB')._set(1); $('segSD')._set(1); self.trips++; }
+    wasTripped = s.tripped;
+
+    // annunciator reacts at once
+    var anyNew = false, lit = 0, fresh = 0;
+    annDefs.forEach(function (d, i) {
+      var on = !!s.alarms[d[0]], el = annEl[i];
       if (!on) acked[d[0]] = false;
-      else if (!acked[d[0]] && !el.classList.contains('lit')) anyNew = true;
-      el.classList.toggle('lit', on);
-      el.classList.toggle('blink', on && !acked[d[0]]);
+      else { lit++; if (!acked[d[0]]) { fresh++; if (!el._clit) anyNew = true; } }
+      flag(el, 'lit', on); flag(el, 'new', on && !acked[d[0]]);
     });
     if (anyNew) beep();
+    flag($('annunciator'), 'quiet', !lit); flag($('ackBtn'), 'due', fresh > 0);
 
-    // event log
-    if (s.events.length !== lastEvtCount) {
-      lastEvtCount = s.events.length;
-      $('eventLog').innerHTML = s.events.slice(-6).reverse().map(function (e) {
-        var hh = Math.floor(e.t / 3600), mm = Math.floor(e.t / 60) % 60;
-        return '<div class="' + e.kind + '">[' + pad(hh) + ':' + pad(mm) + '] ' + e.msg + '</div>';
-      }).join('');
-    }
+    refreshLog(s);
+    if (s.phase !== shownPhase) showPhase(s.phase);
 
-    // checklist
-    var ph = PWR.phases.list[s.phase];
-    var cl = '<h2>PHASE ' + (s.phase + 1) + '/6 — ' + ph.name + '</h2><p>' + ph.brief + '</p><ul>';
-    ph.objectives.forEach(function (o) {
-      cl += '<li class="' + (o._ok ? 'ok' : '') + '">' + o.text + '</li>';
+    // numbers settle at a readable rate instead of flickering every frame
+    if (now !== undefined && now - slow < 110) return;
+    slow = now || 0;
+
+    var ph = PWR.phases.list[s.phase], next = null;
+    each(objEl, function (li, j) {
+      var ok = !!ph.objectives[j]._ok; flag(li, 'ok', ok); flag(li, 'next', !ok && !next); if (!ok && !next) next = li;
     });
-    cl += '</ul>';
-    var clEl = $('clBody');
-    if (clEl.innerHTML !== cl) clEl.innerHTML = cl;
-
-    if (s.win) {
-      $('winBanner').classList.add('show');
-      $('winScore').textContent = 'Final score: ' + Math.round(s.score) +
-        (s.events.some(function (e) { return e.msg.indexOf('REACTOR TRIP') === 0; }) ? '' : ' — flawless, no reactor trips!');
+    if (next !== nextEl) {
+      nextEl = next;
+      text($('nextText'), next ? next.lastElementChild.textContent : 'All objectives met');
+      if (next) { var ol = $('objectives'); ol.scrollTop = next.offsetTop - ol.offsetTop - (ol.clientHeight - next.offsetHeight) / 2; }
     }
+    text($('score'), Math.round(s.score));
+
+    // fueling
+    var fb = $('fuelBox'); if (fb.hidden !== (s.phase !== 0)) fb.hidden = s.phase !== 0;
+    css($('loadBar'), 'width', s.coreLoaded.toFixed(1) + '%');
+    text($('loadPct'), Math.round(s.coreLoaded) + ' %');
+    flag($('btnLoad'), 'primary', s.coreLoaded < 100 && !s._loading);
+    flag($('btnLoad'), 'busy', !!s._loading);
+    text($('btnLoad'), s._loading ? 'Loading…' : s.coreLoaded >= 100 ? 'Core loaded' : 'Load core');
+    flag($('btnHead'), 'primary', s.coreLoaded >= 100 && !s.headOn);
+    flag($('btnFill'), 'primary', s.headOn && !s.filled);
+
+    // reactivity
+    css($('cbBar'), 'width', s.cbPos.toFixed(1) + '%'); text($('cbPos'), s.cbPos.toFixed(0) + ' %');
+    css($('sdBar'), 'width', s.sdPos.toFixed(1) + '%'); text($('sdPos'), s.sdPos.toFixed(0) + ' %');
+    text($('boronV'), Math.round(s.boron) + ' ppm');
+    if (s.tripped !== shownTrip) {
+      shownTrip = s.tripped;
+      $('protName').innerHTML = s.tripped ? either('Reactor tripped', 'Tripped') : either('Reactor protection', 'Protection');
+    }
+    flag($('btnReset'), 'due', s.tripped); flag($('scramBtn'), 'done', s.tripped);
+    // first-out: what tripped the reactor, on the synoptic until the trip is reset
+    text($('firstOut'), s.tripped ? 'Reactor trip: ' + s.tripReason : ''); if ($('firstOut').hidden === s.tripped) $('firstOut').hidden = !s.tripped;
+
+    // pressurizer and pumps
+    flag($('porvInd'), 'lit', s.porvOpen); text($('porvInd').lastElementChild, s.porvOpen ? 'Open' : 'Shut');
+    text($('rcpNote'), 'Heat ' + (s.nPumps() * PWR.C.PUMP_HEAT).toFixed(1) + ' MW');
+    var net = s.ctrl.charging - s.ctrl.letdown;
+    text($('cvcsNet'), 'Net ' + (net >= 0.05 ? '+' : net <= -0.05 ? '−' : '') + Math.abs(net).toFixed(1) + ' kg/s, ' +
+      (Math.abs(net) < 0.05 ? 'balanced' : net > 0 ? 'filling' : 'draining'));
+
+    // secondary
+    text($('sgFlows'), 'Steam ' + Math.round(s.steamFlow) + ', feed ' + Math.round(s.feedFlow));
+    text($('rpmV'), Math.round(s.rpm) + ' rpm'); text($('brkV'), s.ctrl.breaker ? 'closed' : 'open');
+    toggleBtn($('btnLatch'), s.ctrl.turbLatched); toggleBtn($('btnSync'), s.ctrl.breaker);
+    text($('genNote'), 'Output ' + Math.round(s.mwe) + ' MWe');
+
+    // plant data
+    cells.forEach(function (d) {
+      var v = d[1](s), sev = d[3] ? d[3](s, parseFloat(v)) : 0;
+      text(d.out, v); flag(d.row, 'alarm', sev === 2); flag(d.row, 'warn', sev === 1);
+    });
+    ptc.forEach(function (d) { text(d.out, d[1](s)); flag(d.row, 'alarm', d[3] && d[3](s) === 2); });
+    var out = s.alarms.PT_HI || s.alarms.PT_LO;
+    text($('ptState'), !s.filled ? 'RCS open' : s.alarms.PT_HI ? 'Above the limit' : s.alarms.PT_LO ? 'Too close to saturation' : 'Inside the envelope');
+    flag($('ptInfo'), 'dim', s.filled && s.Tavg < 172 && s.P > 40);     // step aside if it does
+    flag($('ptState'), 'alarm', out); flag($('ptState'), 'ok', s.filled && !out);
+    vit.forEach(function (d, i) {
+      text(vitEl[i].children[1], d[1](s));
+      flag(vitEl[i], 'alarm', d.slice(3).some(function (a) { return s.alarms[a]; }));
+    });
   };
-  function pad(n) { return (n < 10 ? '0' : '') + n; }
 };

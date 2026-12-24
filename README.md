@@ -6,7 +6,7 @@ defueled reactor vessel all the way to 100% power on the grid** — refueling,
 water-solid pressurization, heatup, drawing the pressurizer steam bubble,
 approach to criticality, turbine synchronization and the power ramp.
 
-No build step, no dependencies, and the layout works on phones as well as
+No build step, no dependencies, and the layout adapts to phones, tablets and
 desktops. Open `index.html` in a browser, or serve the folder:
 
 ```
@@ -15,23 +15,44 @@ python3 -m http.server 8000      # then open http://localhost:8000
 
 ## The game
 
-Six phases, each with a live checklist (top-left). Time acceleration up to
-900x for slow evolutions (a realistic ~27 °C/h heatup takes hours of plant
-time); the game automatically slows down when the startup rate gets high.
-Reactor trips cost points; clean operation earns them. Press **MANUAL** in
-the header for the full written procedure (per-stage goals plus a "what drives
-what" cheat sheet), **space** to pause, **SCRAM** when it all goes wrong.
+Six phases, each with a live checklist in the procedure panel. Time
+acceleration up to 900x for slow evolutions (a realistic ~27 °C/h heatup takes
+hours of plant time); the game automatically slows down when the startup rate
+gets high. Reactor trips cost points; clean operation earns them. Open the
+**Operations manual** from the header for the full written procedure (per-stage
+goals plus a "what drives what" cheat sheet), **space** to pause, **SCRAM** when
+it all goes wrong.
+
+### The control room
+
+- **Plant view** (centre): a live cutaway of the unit. Water and pipes are
+  coloured by temperature, flow markers move with the actual flow, and rods,
+  levels, valves, pumps and the turbine follow the model. Click a component to
+  jump to its controls.
+- **Annunciator** (top): one window per alarm. New alarms flash until you press
+  **Acknowledge**. After a trip, a red plate on the plant view names the cause.
+- **Procedure** (left): phase, brief, objectives and the sequence of events.
+- **P-T "chaussette" diagram** and **trend recorder** (right): switch the
+  recorder to **Data** for every value as a table, and point at a trend to read
+  any moment.
+- **Control bench** (bottom): six control groups. Click a header to fold a
+  group you don't need in the current phase.
+
+On tablets the plant and controls scroll while alarms, the P-T diagram and the
+trends stay in view. Phones get four sections (Plant, Procedure, Controls,
+Trends) with the key values pinned to the top.
 
 ### Operating modes
 
-The header **MODE** button cycles how much the computer does for you. Panels
-the computer is driving are locked and badged **⬡ AUTO** — you watch their
-sliders and switches move as it adapts the plant:
+The **Manual / Semi-auto / Auto** switch in the header sets how much the
+computer does for you. Control groups the computer is driving are locked and
+badged **Auto** — you watch their sliders and switches move as it adapts the
+plant:
 
 - **Manual** — the full real simulation: you operate everything, tight real
   acceptance bands (155 bar ±3, Tavg ±5 °C), every protective trip armed, the
   full 5-minute steady-state hold.
-- **Semi-Auto** (forgiving bands) — *you* run the **primary circuit**
+- **Semi-auto** (forgiving bands) — *you* run the **primary circuit**
   (reactivity, pressurizer, CVCS, reactor coolant pumps) while the **computer
   runs the secondary side**: steam dump, feedwater and the entire
   turbine-generator (latch, roll, sync, load). A gentle way to learn the
@@ -39,16 +60,11 @@ sliders and switches move as it adapts the plant:
   level: wider bands, a softer pressurizer, relaxed trips and shorter holds.
 - **Auto** — the computer takes the plant from an open vessel all the way to
   1100 MWe on its own, on the real plant. Accelerate time and watch; take over
-  any time by switching back to Semi-Auto or Manual.
+  any time by switching back to Semi-auto or Manual.
 
 The autonomous operator uses the same proven control sequence as the
 regression test, so a full hands-off startup reaches full power without
 tripping (`node test/autopilot_test.js`).
-
-The **P-T "chaussette" diagram** is pinned to the top of the right-hand column
-so it stays visible while you scroll, and every control section below it
-collapses (click its header) so you can hide the panels you don't need in the
-current phase.
 
 | Phase | What you do |
 |---|---|
@@ -59,14 +75,14 @@ current phase.
 | 5. Ramp | To 1100 MWe, keeping Tavg on program with rods and dilution |
 | 6. Steady state | Hold full power within limits for 5 minutes |
 
-### Controls (right-hand panels)
+### Controls
 
-- **Reactivity**: control bank and shutdown banks (IN/HOLD/OUT), CVCS
+- **Reactivity**: control bank and shutdown banks (In/Hold/Out), CVCS
   boration/dilution, trip reset
 - **Pressurizer**: proportional + backup heaters, spray, PORV indication
 - **CVCS**: charging and letdown flows (inventory, solid-plant pressure, boron transport)
-- **RCPs**: 4 reactor coolant pumps (need ≥ 24 bar, trip on low pressure)
-- **Secondary**: steam dump, feedwater
+- **Coolant pumps**: 4 reactor coolant pumps (RCPs; they need ≥ 24 bar and trip on low pressure)
+- **Steam and feed**: steam dump, feedwater
 - **Turbine-generator**: latch & roll, sync breaker, load setpoint
 
 ## Physics model (simplified, but honest)
@@ -88,7 +104,7 @@ current phase.
 - A live P-T "chaussette" diagram (after the French CPP temperature-pressure
   diagram) with the APR / AN-RIS-RA / AN-GV / RP operating domains, the
   plant's trail and operating point. Leaving the envelope raises the
-  P-T ENV HIGH/LOW alarms and bleeds score.
+  P-T envelope high/low alarms and bleeds score.
 - Pressurizer with two regimes: **water-solid** (pressure stiff against net
   volume/expansion changes — manage with charging and letdown) and **steam
   bubble** (pressure = saturation pressure of the pressurizer water —
@@ -117,14 +133,17 @@ node test/autopilot_test.js
 
 ```
 index.html             layout + operations manual
-css/style.css          control-room theme
+css/style.css          control-room design system and responsive layouts
+assets/                self-hosted B612 cockpit typeface (SIL OFL) and icons
 js/water.js            saturation curve, density, latent heat
 js/simulation.js       the plant model (DOM-free, used by game and tests)
 js/phases.js           phase objectives and progression
 js/autopilot.js        autonomous operator (drives any subset of the controls)
+js/theme.js            shared canvas helpers: colours, type, temperature scale
 js/diagram.js          2D canvas rendering of the plant
 js/ptdiagram.js        live P-T "chaussette" diagram
-js/panels.js           control panels, annunciator, indicators
+js/instruments.js      trend recorder and end-of-run chart
+js/panels.js           control bench, procedure, annunciator, plant data
 js/main.js             game loop, time acceleration, mode selection
 test/sim_test.js       full-startup regression test (scripted operator)
 test/autopilot_test.js full-startup test driven by the autopilot
