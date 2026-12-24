@@ -88,6 +88,18 @@
     a.addEventListener('click', function (e) { e.preventDefault(); document.querySelector(a.getAttribute('href')).scrollIntoView({ block: 'start' }); });
   });
 
+  /* ---------------- installable app ---------------- */
+  if ('serviceWorker' in navigator && /^http/.test(location.protocol)) {
+    navigator.serviceWorker.register('sw.js').catch(function () { /* runs fine without, just not offline */ });
+  }
+  var installer = null;
+  window.addEventListener('beforeinstallprompt', function (e) { installer = e; $('installBtn').hidden = false; });
+  window.addEventListener('appinstalled', function () { $('installBtn').hidden = true; });
+  $('installBtn').addEventListener('click', function () {
+    if (installer) installer.prompt();
+    installer = null; $('installBtn').hidden = true;    // the browser allows one use
+  });
+
   var reported = false;
   function showReport() {
     reported = true;

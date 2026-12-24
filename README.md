@@ -13,6 +13,10 @@ desktops. Open `index.html` in a browser, or serve the folder:
 python3 -m http.server 8000      # then open http://localhost:8000
 ```
 
+It is also an installable web app: from the published site, use Install in
+Chrome or Edge, or Share → Add to Home Screen in Safari. It then opens in its
+own window and works offline.
+
 ## The game
 
 Six phases, each with a live checklist in the procedure panel. Time
@@ -127,7 +131,11 @@ A second harness drives the same startup with the autonomous operator
 ```
 node test/sim_test.js
 node test/autopilot_test.js
+node test/webapp_test.js       # offline file list matches the page
 ```
+
+When you change a file, raise `VERSION` in `sw.js` and the `?v=` numbers in
+`index.html` together, so installed copies pick up the new release.
 
 ## Code layout
 
@@ -144,7 +152,10 @@ js/diagram.js          2D canvas rendering of the plant
 js/ptdiagram.js        live P-T "chaussette" diagram
 js/instruments.js      trend recorder and end-of-run chart
 js/panels.js           control bench, procedure, annunciator, plant data
+manifest.webmanifest   name, icons and window style of the installed app
+sw.js                  offline copy of the current release
 js/main.js             game loop, time acceleration, mode selection
 test/sim_test.js       full-startup regression test (scripted operator)
+test/webapp_test.js    offline file list check
 test/autopilot_test.js full-startup test driven by the autopilot
 ```

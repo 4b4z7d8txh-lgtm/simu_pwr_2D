@@ -8,9 +8,10 @@
 <meta name="theme-color" content="#1b201e">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="PWR Simulator">
-<link rel="icon" href="assets/img/icon.svg?v=6" type="image/svg+xml">
-<link rel="apple-touch-icon" href="assets/img/icon-180.png?v=6">
-<link rel="stylesheet" href="css/style.css?v=6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/img/icon.svg?v=7" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/img/icon-180.png?v=7">
+<link rel="stylesheet" href="css/style.css?v=7">
 </head>
 <body data-tab="plant">
 
@@ -138,6 +139,7 @@
       <a href="#m-6">Phase 6: Full power</a>
       <a href="#m-ctl">Controls</a>
       <a href="#m-trips">Trips to avoid</a>
+      <a href="#m-app">Install the app</a>
     </nav>
     <article tabindex="0" aria-label="Manual text">
       <section id="m-start">
@@ -298,21 +300,33 @@
         <p>After a trip, the red plate on the plant view names the cause. Once power has settled,
         press <b>Reset trip</b> to recover.</p>
       </section>
+
+      <section id="m-app">
+        <h3>Install the app</h3>
+        <p>Installed, the simulator opens in its own window and works without a connection.</p>
+        <button class="btn primary" id="installBtn" hidden>Install PWR Simulator</button>
+        <ul>
+          <li><b>iPhone and iPad:</b> open it in Safari, tap Share, then Add to Home Screen.</li>
+          <li><b>Android:</b> open the browser menu, then Install app or Add to Home screen.</li>
+          <li><b>Computer:</b> in Chrome or Edge, use the install icon in the address bar.</li>
+        </ul>
+        <p>Closing the app ends the run: progress is not saved.</p>
+      </section>
     </article>
   </div>
 </dialog>
 
 <noscript><p class="noscript">This simulator needs JavaScript to run.</p></noscript>
 
-<script src="js/water.js?v=6"></script>
-<script src="js/simulation.js?v=6"></script>
-<script src="js/phases.js?v=6"></script>
-<script src="js/autopilot.js?v=6"></script>
-<script src="js/theme.js?v=6"></script>
-<script src="js/ptdiagram.js?v=6"></script>
-<script src="js/diagram.js?v=6"></script>
-<script src="js/instruments.js?v=6"></script>
-<script src="js/panels.js?v=6"></script>
-<script src="js/main.js?v=6"></script>
+<script src="js/water.js?v=7"></script>
+<script src="js/simulation.js?v=7"></script>
+<script src="js/phases.js?v=7"></script>
+<script src="js/autopilot.js?v=7"></script>
+<script src="js/theme.js?v=7"></script>
+<script src="js/ptdiagram.js?v=7"></script>
+<script src="js/diagram.js?v=7"></script>
+<script src="js/instruments.js?v=7"></script>
+<script src="js/panels.js?v=7"></script>
+<script src="js/main.js?v=7"></script>
 </body>
 </html>
